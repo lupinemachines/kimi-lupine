@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Quick smoke tests with curl. Usage: ./examples/curl.sh   (reads ../.env)
+# Quick smoke tests with curl. Usage: ./examples/curl.sh
+# The endpoint is open; if VLLM_API_KEY is set (env or ../.env), it is sent.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-set -a; . ./.env; set +a
+[ -f .env ] && { set -a; . ./.env; set +a; }
 BASE=${KIMI_BASE_URL:-https://kimi-linear.numerata.lupine.page/v1}
-AUTH=(-H "Authorization: Bearer $VLLM_API_KEY" -H "Content-Type: application/json")
+AUTH=(-H "Content-Type: application/json")
+[ -n "${VLLM_API_KEY:-}" ] && AUTH+=(-H "Authorization: Bearer $VLLM_API_KEY")
 
 echo "== 1. List models"
 curl -s "$BASE/models" "${AUTH[@]}"; echo
@@ -38,6 +40,3 @@ curl -s "$BASE/chat/completions" "${AUTH[@]}" -d '{
   }}],
   "max_tokens": 200
 }'; echo
-
-echo "== 5. Unauthenticated request (expect 401)"
-curl -s -o /dev/null -w "%{http_code}\n" "$BASE/models"

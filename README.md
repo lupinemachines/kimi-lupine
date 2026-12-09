@@ -5,25 +5,39 @@
 
 - Endpoint: `https://kimi-linear.numerata.lupine.page/v1`
 - Model name: `kimi-linear`
-- Auth: `Authorization: Bearer $VLLM_API_KEY` (key lives in `.env`, gitignored)
+- Auth: none. The endpoint is open to anyone (see [Access](#access)).
 
 ## Deploy / update
 
 ```bash
-cp .env.example .env    # first time only: set VLLM_API_KEY (e.g. `openssl rand -hex 32`)
+lupine deploy -f lupine.yaml --dry-run   # plan
+lupine deploy -f lupine.yaml
+```
+
+Re-running `lupine deploy` is an idempotent upsert.
+
+## Access
+
+The endpoint is public: anyone can send requests, no key needed. Cost doesn't grow with
+traffic (one always-on H100, `max: 1`), but heavy use by others slows it down for
+everyone. To require a key again, redeploy with one; clients then send
+`Authorization: Bearer <key>` (the examples pick up `VLLM_API_KEY` if it's set):
+
+```bash
+cp .env.example .env    # set VLLM_API_KEY, e.g. `openssl rand -hex 32`
 set -a; . ./.env; set +a
-lupine deploy -f lupine.yaml --env VLLM_API_KEY="$VLLM_API_KEY" --dry-run   # plan
 lupine deploy -f lupine.yaml --env VLLM_API_KEY="$VLLM_API_KEY"
 ```
 
-Re-running `lupine deploy` is an idempotent upsert. Always pass `--env VLLM_API_KEY`,
-or the key is removed from the deployment and the endpoint becomes unauthenticated.
+Once a key is set, every later deploy must pass `--env VLLM_API_KEY` too, or the key is
+removed and the endpoint is open again. vLLM's key only covers `/v1/*`: `/docs`,
+`/metrics` and `/health` stay open either way.
 
 ## Use
 
 ```bash
 curl https://kimi-linear.numerata.lupine.page/v1/chat/completions \
-  -H "Authorization: Bearer $VLLM_API_KEY" -H 'Content-Type: application/json' \
+  -H 'Content-Type: application/json' \
   -d '{"model":"kimi-linear","messages":[{"role":"user","content":"Hello"}]}'
 ```
 
@@ -63,13 +77,12 @@ lupine deploy delete $ID
 
 ## Examples
 
-- `examples/curl.sh`: list models, chat, streaming, tool calling, and an auth check (expects 401).
+- `examples/curl.sh`: list models, chat, streaming, and tool calling.
 - `examples/chat.py` (`pip install openai`): basic chat, multi-turn, streaming with
   time-to-first-token, a full tool-calling round trip, JSON-schema output, and a ~40k-token
   needle-in-a-haystack long-context test.
 
 ```bash
-set -a; . ./.env; set +a
 ./examples/curl.sh
 python examples/chat.py
 ```

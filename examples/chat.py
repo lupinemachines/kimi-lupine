@@ -1,8 +1,9 @@
 """Examples using the OpenAI Python SDK against the Kimi-Linear deployment.
 
     pip install openai
-    set -a; . ./.env; set +a
     python examples/chat.py
+
+The endpoint is open; set VLLM_API_KEY only if the deployment requires a key.
 """
 
 import json
@@ -13,7 +14,7 @@ from openai import OpenAI
 
 client = OpenAI(
     base_url=os.environ.get("KIMI_BASE_URL", "https://kimi-linear.numerata.lupine.page/v1"),
-    api_key=os.environ["VLLM_API_KEY"],
+    api_key=os.environ.get("VLLM_API_KEY", "none"),  # the SDK needs a value; the open endpoint ignores it
 )
 MODEL = "kimi-linear"
 

@@ -1,6 +1,8 @@
 # Kimi-Linear-48B-A3B-Instruct (Moonshot AI) served by vLLM on Lupine.
 #
-#   lupine deploy -f lupine.yaml --env VLLM_API_KEY="$VLLM_API_KEY"
+#   lupine deploy -f lupine.yaml
+#
+# The endpoint is public (no API key). To require one, see README.md "Access".
 #
 # See README.md for why this model / checkpoint / GPU were chosen.
 name: kimi-linear
@@ -35,8 +37,9 @@ command:
   - --tool-call-parser=kimi_k2
 
 env:
-  # VLLM_API_KEY is NOT set here: inject it at deploy time with --env (the
-  # endpoint is public). HF_TOKEN is optional; both repos are ungated.
+  # No VLLM_API_KEY: the API is open to anyone. To require a key, pass it at
+  # deploy time with --env (never commit it). HF_TOKEN is optional; both repos
+  # are ungated.
   HF_HUB_DISABLE_TELEMETRY: "1"
 
 resources:
