@@ -1,0 +1,50 @@
+# Kimi-Linear-48B-A3B-Instruct (Moonshot AI) served by vLLM on Lupine.
+#
+#   lupine deploy -f lupine.yaml --env VLLM_API_KEY="$VLLM_API_KEY"
+#
+# See README.md for why this model / checkpoint / GPU were chosen.
+name: kimi-linear
+
+# vLLM OpenAI-compatible server v0.34.0, linux/amd64 manifest pinned by digest.
+image: "vllm/vllm-openai@sha256:cf5b2fdd087eb4f6d261736967cc5cde974bd22ff4df50365f8fa419b6b4c484"
+
+gpu: h100
+region: us-east-3 # CoreWeave (k8s): `command` REPLACES the image ENTRYPOINT, so spell out `vllm serve`
+
+ports: [8000]
+http_port: 8000
+
+command:
+  - vllm
+  - serve
+  # Weights: FP8-dynamic quantization of the official model (50 GB vs 98 GB bf16,
+  # which can't fit a single 80/96 GB GPU). Pinned revision.
+  - nm-testing/Kimi-Linear-48B-A3B-Instruct-FP8-DYNAMIC
+  - --revision=c3a71758d772dc8ff6c207a034a722cb8decff77
+  # Tokenizer + chat template from Moonshot's own repo: the FP8 repo carries an
+  # older tokenizer_config.json that lacks the tool-call special tokens.
+  - --tokenizer=moonshotai/Kimi-Linear-48B-A3B-Instruct
+  - --tokenizer-revision=e1df551a447157d4658b573f9a695d57658590e9
+  - --trust-remote-code
+  - --served-model-name=kimi-linear
+  - --host=0.0.0.0
+  - --port=8000
+  - --max-model-len=131072
+  - --gpu-memory-utilization=0.90
+  - --enable-auto-tool-choice
+  - --tool-call-parser=kimi_k2
+
+env:
+  # VLLM_API_KEY is NOT set here: inject it at deploy time with --env (the
+  # endpoint is public). HF_TOKEN is optional; both repos are ungated.
+  HF_HUB_DISABLE_TELEMETRY: "1"
+
+resources:
+  cpu: "8"
+  memory: "64Gi"
+
+scaling:
+  min: 1
+  max: 1
+  warming:
+    strategy: scale-to-zero # app stays up; GPU parks when idle (~seconds to wake)
