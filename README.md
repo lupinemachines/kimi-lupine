@@ -56,8 +56,8 @@ lupine deploy delete $ID
 - **`command` includes `vllm serve`.** In Kubernetes regions (us-east-3) Lupine's
   `command` replaces the image ENTRYPOINT. (Docker-backed regions treat it as CMD
   instead; don't move this spec to a Lambda region without adjusting.)
-- **scale-to-zero.** The app pod stays up with the model loaded; the GPU parks when
-  idle and wakes on the next request (seconds), so idle time isn't billed as H100.
+- **`warming: always`.** The H100 is held continuously (~$2.50/h). scale-to-zero was
+  tried first but stalled generation (see Known issue).
 - **Cold start.** A fresh replica downloads ~50 GB of weights. Lupine's startup probe
   allows ~10 min and the warming timeout is 20 min.
 
@@ -74,10 +74,12 @@ set -a; . ./.env; set +a
 python examples/chat.py
 ```
 
-## Known issue (2026-12-09)
+## Known issue: scale-to-zero (2026-12-09)
 
-With `warming: scale-to-zero`, generation can stall for ~5 minutes at a time: the vLLM
-engine blocks mid-request while the replica still reports `ready`. The suspected cause
-is Lupine parking the GPU after 1s without CUDA traffic, with the ~72 GB checkpoint not
-completing before the gateway's 5-minute park timeout. Short requests usually succeed;
-longer generations stall. Workaround under evaluation: `warming: always` (holds the H100).
+This was first deployed with `warming: scale-to-zero`. Generation then stalled for ~5
+minutes at a time: the vLLM engine blocked mid-request while the replica still reported
+`ready`. The suspected cause is Lupine parking the GPU after 1s without CUDA traffic, with
+the ~72 GB checkpoint not completing before the gateway's 5-minute park timeout.
+Switching to `warming: always` fixed it immediately (all examples pass: TTFT ~0.2s,
+~180 tokens/s streaming, 40k-token prompt in 1.3s). Revisit scale-to-zero once parking
+large-memory replicas is fixed.
