@@ -60,3 +60,24 @@ lupine deploy delete $ID
   idle and wakes on the next request (seconds), so idle time isn't billed as H100.
 - **Cold start.** A fresh replica downloads ~50 GB of weights. Lupine's startup probe
   allows ~10 min and the warming timeout is 20 min.
+
+## Examples
+
+- `examples/curl.sh`: list models, chat, streaming, tool calling, and an auth check (expects 401).
+- `examples/chat.py` (`pip install openai`): basic chat, multi-turn, streaming with
+  time-to-first-token, a full tool-calling round trip, JSON-schema output, and a ~40k-token
+  needle-in-a-haystack long-context test.
+
+```bash
+set -a; . ./.env; set +a
+./examples/curl.sh
+python examples/chat.py
+```
+
+## Known issue (2026-12-09)
+
+With `warming: scale-to-zero`, generation can stall for ~5 minutes at a time: the vLLM
+engine blocks mid-request while the replica still reports `ready`. The suspected cause
+is Lupine parking the GPU after 1s without CUDA traffic, with the ~72 GB checkpoint not
+completing before the gateway's 5-minute park timeout. Short requests usually succeed;
+longer generations stall. Workaround under evaluation: `warming: always` (holds the H100).
